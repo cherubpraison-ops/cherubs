@@ -1281,8 +1281,9 @@ async function testNotification(){
  try{const reg=Store.swReg||await navigator.serviceWorker.ready;await reg.showNotification('Cherub’s OS',{body:'✅ Notifications are working on this device.',icon:'icon-192.png',badge:'icon-192.png'})}catch(e){}
  try{await Store.db.collection('users').doc(Store.uid).collection('meta').doc('test').set({at:Date.now()});toast('Test sent ✓ — a second one comes from the server within ~15 minutes')}catch(e){toast('Test shown on this device')}}
 // ---------- UPI payment links ----------
+const PAY_NAME='Dr. Praison Cherub PT';
 function payUrl(amount,note){const p=prefs(),base=location.origin+location.pathname.replace(/[^/]*$/,'');
- return base+'pay.html?'+['pa='+encodeURIComponent((p.upi||'').trim()),'pn='+encodeURIComponent((p.upiName||p.name||'').trim()),Number(amount)>0?'am='+Number(amount):'',note?'tn='+encodeURIComponent(note):'','d='+today()].filter(Boolean).join('&')}
+ return base+'pay.html?'+['pa='+encodeURIComponent((p.upi||'').trim()),'pn='+encodeURIComponent(PAY_NAME),Number(amount)>0?'am='+Number(amount):'',note?'tn='+encodeURIComponent(note):'','d='+today()].filter(Boolean).join('&')}
 function openPayLink(o){ui.checkinOpen=false;const p=prefs();
  if(!/^[\w.\-]{2,}@[\w]{2,}$/.test((p.upi||'').trim())){openForm({title:'Your UPI ID',fields:[{k:'upi',label:'UPI ID (from GPay → Profile)',ph:'yourname@okaxis',req:1},{k:'upiName',label:'Name shown to clients',def:p.name||''}],values:p,
   validate:v=>/^[\w.\-]{2,}@[\w]{2,}$/.test(v.upi)?null:'That doesn’t look like a UPI ID (it has an @)',onSave:v=>{put({...prefs(),upi:v.upi,upiName:v.upiName});setTimeout(()=>openPayLink(o),50)}});return}
@@ -1291,11 +1292,11 @@ function openPayLink(o){ui.checkinOpen=false;const p=prefs();
  <label class="fld half"><span>Amount (₹)</span><input type="number" inputmode="decimal" id="plAmt" value="${o.amount||''}" placeholder="0"></label>
  <label class="fld half"><span>For</span><input id="plNote" value="${esc(o.note||'')}" placeholder="e.g. Week 23–29 Nov"></label>
  <div class="fld"><span>Link</span><div class="pl-link" id="plLink"></div></div>
- <div class="fld muted" style="font-weight:500">Pays straight to <b>${esc(p.upi)}</b> (${esc(p.upiName||p.name||'')}) through GPay, PhonePe, Paytm or any UPI app.</div>
+ <div class="fld muted" style="font-weight:500">Pays straight to <b>${esc(p.upi)}</b> (${esc(PAY_NAME)}) through GPay, PhonePe, Paytm or any UPI app.</div>
  <div class="sheet-f" style="flex-wrap:wrap"><a class="btn" id="plWa" target="_blank" rel="noopener">WhatsApp</a><button class="btn" data-act="plCopy">Copy</button>${navigator.share?'<button class="btn" data-act="plShare">Share</button>':''}<span class="grow"></span><a class="btn primary" id="plOpen" target="_blank" rel="noopener">Preview</a></div></div>`;
  m.classList.add('open');ui.pl={c};
  const upd=()=>{const a=$('#plAmt').value,n=$('#plNote').value.trim(),u=payUrl(a,n);ui.pl.url=u;$('#plLink').textContent=u;$('#plOpen').href=u;
-  const msg=`Hi ${c?c.name.split(' ')[0]:''},\nHere is the payment link${n?' for '+n:''}${Number(a)>0?': '+money(a):''}\n${u}\n\nTap it to pay by GPay / PhonePe / any UPI app. Thank you!\n— ${prefs().upiName||prefs().name||''}`;ui.pl.msg=msg;
+  const msg=`Hi ${c?c.name.split(' ')[0]:''},\nHere is the payment link${n?' for '+n:''}${Number(a)>0?': '+money(a):''}\n${u}\n\nTap it to pay by GPay / PhonePe / any UPI app. Thank you!\n— ${PAY_NAME}`;ui.pl.msg=msg;
   const ph=c?(c.phone||'').replace(/\D/g,''):'';$('#plWa').href='https://wa.me/'+(ph.length===10?'91'+ph:ph)+'?text='+encodeURIComponent(msg)};
  $('#plAmt').addEventListener('input',upd);$('#plNote').addEventListener('input',upd);upd()}
 // ---------- voice ----------

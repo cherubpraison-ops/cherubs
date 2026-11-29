@@ -80,14 +80,14 @@ const c=document.getElementById('c');
 if(!/^[\w.\-]{2,}@[\w]{2,}$/.test(pa)){c.innerHTML='<div class="eyebrow">Payment request</div><h1>Link incomplete</h1><p class="err">Please ask for a new payment link.</p>'}
 else{
  const amt=Number(am)>0?Number(am).toFixed(2):'';
- const upi='upi://pay?'+['pa='+encodeURIComponent(pa),'pn='+encodeURIComponent(pn||pa),amt?'am='+amt:'','cu=INR',tn?'tn='+encodeURIComponent(tn.slice(0,60)):''].filter(Boolean).join('&');
+ const upi='upi://pay?'+['pa='+encodeURIComponent(pa),'pn='+encodeURIComponent('Dr. Praison Cherub PT'),amt?'am='+amt:'','cu=INR',tn?'tn='+encodeURIComponent(tn.slice(0,60)):''].filter(Boolean).join('&');
  const P=upi.slice('upi://pay?'.length),ua=navigator.userAgent,isA=/Android/i.test(ua),isI=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const intent=pkg=>'intent://pay?'+P+'#Intent;scheme=upi;package='+pkg+';end';
  const apps=isA?[['G','#4285f4','Google Pay',intent('com.google.android.apps.nbu.paisa.user')],['Pe','#5f259f','PhonePe',intent('com.phonepe.app')],['P','#00b9f1','Paytm',intent('net.one97.paytm')]]
   :isI?[['G','#4285f4','Google Pay','gpay://upi/pay?'+P],['Pe','#5f259f','PhonePe','phonepe://pay?'+P],['P','#00b9f1','Paytm','paytmmp://pay?'+P]]:[];
  if(!isA&&!isI)document.body.classList.add('desk');
  const whole=amt?Math.floor(Number(amt)).toLocaleString('en-IN'):'',paise=amt?amt.split('.')[1]:'';
- const name=pn||pa,init=(name.trim()[0]||'₹').toUpperCase();
+ const name='Dr. Praison Cherub PT',init='P';
  c.innerHTML=`<div class="mono">${esc(init)}</div>
  <div class="eyebrow">Payment request</div>
  <h1>${esc(name)}</h1>
