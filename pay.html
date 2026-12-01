@@ -66,6 +66,11 @@ h1{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:34px;line-he
 .steps div{flex:1;text-align:center;font-size:11.5px;color:var(--muted);line-height:1.4}
 .steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:26px;height:26px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--gold2);color:var(--gold);font-weight:700;font-size:12px;background:#fff}
 .badge{display:inline-flex;align-items:center;gap:6px;margin:12px auto 0;padding:5px 12px;border-radius:30px;background:#f3ece1;border:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted)}
+.big{margin:22px 0 0;padding:16px 16px 14px;border-radius:16px;background:#fbf3e4;border:1px solid var(--gold2)}
+.big b.h{display:block;font-size:14px;margin-bottom:4px}
+.big p{margin:0 0 10px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.big ol{margin:0 0 12px;padding-left:20px;font-size:13px;line-height:1.6}
+.big .cps{display:flex;gap:8px}.big .cps button{flex:1;padding:11px 8px;border-radius:12px;border:1px solid var(--gold2);background:#fff;font:600 13px inherit;font-family:inherit;color:inherit;cursor:pointer}
 .center{text-align:center}
 @media(max-width:380px){.card{padding:32px 22px 24px}.amt{font-size:54px}h1{font-size:30px}}
 </style>
@@ -100,8 +105,11 @@ else{
   ${/^\d{4}-\d{2}-\d{2}$/.test(dt)?`<div class="row"><span class="k">Requested on</span><span class="v">${new Date(dt+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})}</span></div>`:''}
   ${amt?`<div class="row tot"><span class="k">Amount</span><span class="v">₹${Number(amt).toLocaleString('en-IN',{minimumFractionDigits:paise&&paise!=='00'?2:0})}</span></div>`:''}
  </div>
- <div class="steps m"><div>Choose your UPI app</div><div>Check the name &amp; amount</div><div>Enter your UPI PIN</div></div>
- <div class="rule">Pay securely with</div>
+ ${Number(amt)>2000?'':`<div class="steps m"><div>Choose your UPI app</div><div>Check the name &amp; amount</div><div>Enter your UPI PIN</div></div>`}
+ ${Number(amt)>2000?`<div class="big"><b class="h">Paying ₹${whole}? Pay to the UPI ID</b><p>UPI apps often limit payment links to ₹2,000. For a larger amount, please pay inside your app:</p>
+ <ol><li>Tap <b>Copy UPI ID</b> below</li><li>Open GPay / PhonePe / Paytm → <b>Pay UPI ID or number</b></li><li>Paste it, check the name, enter <b>₹${whole}</b> and your PIN</li></ol>
+ <div class="cps"><button id="cp2">Copy UPI ID</button><button id="cpa">Copy amount</button></div></div>`:''}
+ <div class="rule">${Number(amt)>2000?'Or try a quick link':'Pay securely with'}</div>
  <div class="apps">${apps.map(([b,col,l,h])=>`<a class="app" href="${esc(h)}"><span class="b" style="background:${col}">${b}</span><span class="t"><span style="color:${col}">${l}</span><small>${whole?'₹'+whole+' filled in for you':'Opens the app'}</small></span><span class="c">›</span></a>`).join('')}
   <a class="app other" href="${esc(upi)}"><span class="b" style="background:#b9a68c">UPI</span><span class="t">Another UPI app<small>BHIM, bank apps and others</small></span><span class="c">›</span></a></div>
  <div class="hint m">If an app doesn’t open, it isn’t installed on this phone — please choose another.</div>
@@ -109,6 +117,8 @@ else{
  <div class="upi"><div><div class="l">UPI ID</div><div class="v">${esc(pa)}</div></div><button id="cp">Copy</button></div>`;
  document.getElementById('ft').textContent=`Paid directly through UPI to ${name}’s bank account. No card details are ever requested.`;
  try{new QRCode(document.getElementById('qr'),{text:upi,width:200,height:200,colorDark:'#1c1511',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}catch(e){const b=document.querySelector('.qrbox');if(b)b.remove()}
+ const cpy=(id,t)=>{const b=document.getElementById(id);if(b)b.onclick=()=>navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied ✓'}).catch(()=>{})};
+ cpy('cp2',pa);cpy('cpa',String(Math.round(Number(amt)*100)/100));
  document.getElementById('cp').onclick=e=>{navigator.clipboard.writeText(pa).then(()=>{e.target.textContent='Copied ✓'}).catch(()=>{})};
 }
 </script>
