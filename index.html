@@ -1296,7 +1296,7 @@ function openPayLink(o){ui.checkinOpen=false;const p=prefs();
  <div class="sheet-f" style="flex-wrap:wrap"><a class="btn" id="plWa" target="_blank" rel="noopener">WhatsApp</a><button class="btn" data-act="plCopy">Copy</button>${navigator.share?'<button class="btn" data-act="plShare">Share</button>':''}<span class="grow"></span><a class="btn primary" id="plOpen" target="_blank" rel="noopener">Preview</a></div></div>`;
  m.classList.add('open');ui.pl={c};
  const upd=()=>{const a=$('#plAmt').value,n=$('#plNote').value.trim(),u=payUrl(a,n);ui.pl.url=u;$('#plLink').textContent=u;$('#plOpen').href=u;
-  const msg=`Hi ${c?c.name.split(' ')[0]:''},\nHere is the payment link${n?' for '+n:''}${Number(a)>0?': '+money(a):''}\n${u}\n\nTap it to pay by GPay / PhonePe / any UPI app. Thank you!\n— ${PAY_NAME}`;ui.pl.msg=msg;
+  const msg=`Hi ${c?c.name.split(' ')[0]:''},\nHere is the payment link${n?' for '+n:''}${Number(a)>0?': '+money(a):''}\n${u}\n\n${Number(a)>2000?'UPI apps allow links only up to ₹2,000, so please pay '+money(a)+' to my UPI ID in GPay / PhonePe → Pay UPI ID:\n'+(prefs().upi||'').trim()+'\n(The link shows the steps.)':'Tap it to pay by GPay / PhonePe / any UPI app.'} Thank you!\n— ${PAY_NAME}`;ui.pl.msg=msg;
   const ph=c?(c.phone||'').replace(/\D/g,''):'';$('#plWa').href='https://wa.me/'+(ph.length===10?'91'+ph:ph)+'?text='+encodeURIComponent(msg)};
  $('#plAmt').addEventListener('input',upd);$('#plNote').addEventListener('input',upd);upd()}
 // ---------- voice ----------
