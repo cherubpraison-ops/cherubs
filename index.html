@@ -1035,7 +1035,11 @@ function clientBox(c){const t=today(),m=clientMoney(c),ts=sessionsOn(t,c.id),um=
 let promptedDay='';const ckSkip=new Set();
 function ckQueue(){const t=today(),q=[];sessionsOn(t).filter(x=>stOf(x)==='pending'&&!ckSkip.has(x.id)).forEach(x=>q.push({t:'s',x}));
  const sun=parseD(t).getDay()===0,mEnd=t===lastDay(t.slice(0,7));
- allBills().filter(b=>!b.paid&&!ckSkip.has(b.id)&&(ui.ckAll||(b.kind==='week'&&sun)||(b.kind==='month'&&mEnd)||(b.doc&&b.doc.followUp&&b.doc.followUp<=t))).forEach(b=>q.push({t:'b',b}));return q}
+ // Weekly clients: one prompt per client for the FULL amount still unpaid (all their open weeks together), never per session.
+ const wk={};bills().filter(b=>!b.paid&&b.amount>0).forEach(b=>{(wk[b.c.id]=wk[b.c.id]||{t:'w',c:b.c,list:[],amount:0}).list.push(b);wk[b.c.id].amount+=b.amount});
+ sortClients(Object.values(wk).map(w=>w.c)).forEach(c=>{const w=wk[c.id];if(ckSkip.has('wk_'+c.id))return;
+  const f=w.list.map(b=>b.doc&&b.doc.status==='later'?b.doc.followUp:'').filter(Boolean).sort().pop();if(f&&f>t)return;w.list.sort((a,b)=>a.from<b.from?-1:1);q.push(w)});
+ mbills().filter(b=>!b.paid&&!ckSkip.has(b.id)&&(ui.ckAll||(b.kind==='month'&&mEnd)||(b.doc&&b.doc.followUp&&b.doc.followUp<=t))).forEach(b=>q.push({t:'b',b}));return q}
 const monthDoneCount=(c,d)=>all('session').filter(s=>s.clientId===c.id&&s.status==='done'&&(s.date||'').slice(0,7)===d.slice(0,7)&&s.date<=d).length;
 function checkinHtml(){const q=ckQueue(),total=Math.max(ui.ckTotal||0,q.length),i=total-q.length+1,t=today();
  const close=`<button class="icon-btn" data-act="closeModal" aria-label="Close">✕</button>`;
@@ -1049,6 +1053,13 @@ function checkinHtml(){const q=ckQueue(),total=Math.max(ui.ckTotal||0,q.length),
   <div class="muted sm">Would be session #${num} this month${x.s&&x.s.from?' · rescheduled from '+dueLabel(x.s.from):''}</div>
   <div class="ck-btns ${mon?'':'two'}"><button class="btn big okb" data-act="sDone" ${a}>${ic('check')}Yes, visited</button><button class="btn big nob" data-act="sSkip" ${a}>✕ Cancelled</button>${mon?`<button class="btn big" data-act="sPost" ${a}>↻ Reschedule</button>`:''}</div>
   <button class="btn ghost sm" data-act="ckLater" data-id="${esc(x.id)}" style="justify-self:center">Ask me later</button></div>`}
+ if(it.t==='w'){const c=it.c,cur=it.list[it.list.length-1],sunday=parseD(t).getDay()===0,a=`data-c="${c.id}"`;
+  return`<div class="scrim" data-act="closeModal"></div><div class="sheet ck1"><div class="ck-top"><span class="muted sm">${i} of ${total}</span>${close}</div>${bar}
+  ${av(c,1)}<div class="eyebrow">${sunday?'Weekly fee · paid in advance':'Weekly fee · still unpaid'}</div><h2>Did ${esc(c.name)} pay the weekly fee?</h2>
+  <div class="ck-amt">${money(it.amount)}</div>
+  <div class="muted sm" style="display:grid;gap:3px">${it.list.map(b=>`<span>${billTitle(b)} · ${b.count} session${b.count===1?'':'s'} · <b>${money(b.amount)}</b></span>`).join('')}</div>
+  <div class="ck-btns two"><button class="btn big okb" data-act="wkPaid" ${a}>${ic('check')}Paid ${money(it.amount)}</button><button class="btn big nob" data-act="ckLater" data-unpaid="1" data-id="wk_${c.id}">Not paid yet</button></div>
+  <button class="btn ghost sm" data-act="billLater" data-b="${esc(cur.id)}" data-ret="1" style="justify-self:center">⏰ Remind me later about this payment</button></div>`}
  const b=it.b,c=b.c,a=`data-b="${esc(b.id)}"`;
  return`<div class="scrim" data-act="closeModal"></div><div class="sheet ck1"><div class="ck-top"><span class="muted sm">${i} of ${total}</span>${close}</div>${bar}
  ${av(c,1)}<div class="eyebrow">${b.kind==='month'?'Monthly fee · '+monthLabel(b.ym):'Advance for next week · '+fmtRange(b.from,b.to)}</div><h2>Did ${esc(c.name)} pay?</h2>
@@ -1202,6 +1213,7 @@ const CLIENT_ACT={
  pauseClient(el){const c=get(el.dataset.id);if(!c)return;c.active=c.active===false;c.end=c.active?'':today();put(c);toast(c.active?c.name+' resumed':c.name+' paused — no new sessions')},
  sDone(el){if(el.closest('.morelist'))closeModal();markS(el,'done')},
  checkin(){openCheckin(true)},
+ wkPaid(el){const c=get(el.dataset.c);if(!c)return;const l=bills(c.id).filter(b=>!b.paid&&b.amount>0);const tot=l.reduce((a,b)=>a+b.amount,0);l.forEach(b=>payBill(b,true));ckSkip.add('wk_'+c.id);toast(c.name+' paid '+money(tot)+' ✓');if(ui.checkinOpen&&$('#modal').classList.contains('open'))openCheckin()},
  ckLater(el){ckSkip.add(el.dataset.id);if(el.dataset.unpaid)toast('Kept as unpaid');openCheckin()},
  sPost(el){openPostpone({...el.dataset},!!el.closest('.ck1'))},
  pTo(el){const to=el.dataset.pick?$('#pDate').value:el.dataset.to;if(!to){toast('Pick a date');return}const ret=el.dataset.ret,data={dataset:{...el.dataset}};closeModal();moveS(data,to);if(ret)openCheckin()},
