@@ -46,7 +46,7 @@ function sessionsFor(items, d) {
     if (scheduledOn(c, d) || (s && s.status)) out.push({ name: c.name, cid: c.id, sid: id, date: d, monthly: c.pay === 'monthly', status: (s && s.status) || 'pending' });
   }
   for (const s of sess.values()) {
-    if (s.extra && s.date === d) { const c = clients.find(x => x.id === s.clientId); if (c) out.push({ name: c.name, cid: c.id, sid: s.id, date: d, monthly: c.pay === 'monthly', status: s.status || 'pending' }); }
+    if (s.extra && s.date === d) { const c = clients.find(x => x.id === s.clientId); if (c) out.push({ name: c.name, cid: c.id, sid: s.id, date: d, monthly: c.pay === 'monthly', status: s.status || 'pending', slot: s.slot || '' }); }
   }
   return out.filter(x => x.status !== 'moved');
 }
@@ -158,7 +158,7 @@ async function runForUser(userRef) {
       const all = sessionsFor(items, t.date), p = all.filter(x => x.status === 'pending'), done = all.filter(x => x.status === 'done').length;
       if (p.length && names && p.length <= 8) {
         // One notification per client, with Visited / Cancelled buttons where the device allows it.
-        p.forEach((x, i) => msgs.push([`Did you visit ${x.name} today?`, `${done} of ${all.length} done today · ${i + 1} of ${p.length} to mark. Tap to answer.`,
+        p.forEach((x, i) => msgs.push([`Did you visit ${x.name}${x.slot ? ' (' + x.slot.toLowerCase() + ')' : ''} today?`, `${done} of ${all.length} done today · ${i + 1} of ${p.length} to mark. Tap to answer.`,
           { tag: x.sid, hash: '#checkin', data: { sid: x.sid, c: x.cid, d: x.date },
             actions: [{ action: 'done', title: '✓ Visited' }, { action: 'skip', title: '✕ Cancelled' }] }]));
       } else if (p.length) msgs.push(['✓ Today’s sessions', `${done} of ${all.length} marked visited. ` + (names ? `Still to mark: ${p.map(x => first(x.name)).join(', ')} — visited or cancelled?` : `${p.length} still to mark — tap to answer.`), { hash: '#checkin' }]);

@@ -244,6 +244,7 @@ a.btn[href*='wa.me']{background:#5f8a62;color:#fbf3e7;border-color:transparent}
 .cbox-due b{color:var(--danger);font-size:16px}
 .tl{margin-top:12px;padding:10px;border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;gap:8px}
 .tl-q{font-weight:600;font-size:14px}
+.xtra{margin-top:8px;align-self:flex-start}.sc sup{font-size:9px;margin-left:1px}
 .tl .sact,.ckrow .sact{width:100%;padding-left:0;flex-wrap:nowrap;gap:5px}
 .tl .sact .btn,.ckrow .sact .btn{flex:1 1 auto;justify-content:center;padding:8px 4px;font-size:12.5px;min-width:0}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
@@ -717,10 +718,10 @@ VIEWS.sheet=()=>{const ym=ui.sheetMonth||(ui.sheetMonth=today().slice(0,7)),t=to
  const cs=sortClients(all('client').filter(c=>c.active!==false||all('session').some(s=>s.clientId===c.id&&(s.date||'').startsWith(ym))));
  const days=[];for(let i=1;i<=n;i++)days.push(ym+'-'+pad(i));
  const M=earnStats(ym+'-01',end,true);
- const r_id=x=>x;const rows=cs.map(c=>{let dn=0,cx=0;const K=monthCalc(c,ym);const cells=days.map(d=>{const xs=sessionsOn(d,c.id);if(!xs.length)return`<td class="${d===t?'tc':''}">${d<=t?`<span class="sc s-add" data-act="sMore" data-sid="r_${r_id(c.id)}_${d}" data-c="${c.id}" data-d="${d}" title="Add a session">+</span>`:''}</td>`;const x=xs[0],st=stOf(x);
-   if(st==='done')dn++;if(st==='skip')cx++;
+ const r_id=x=>x;const rows=cs.map(c=>{let dn=0,cx=0;const K=monthCalc(c,ym);const cells=days.map(d=>{const xs=sessionsOn(d,c.id);if(!xs.length)return`<td class="${d===t?'tc':''}">${d<=t?`<span class="sc s-add" data-act="sMore" data-sid="r_${r_id(c.id)}_${d}" data-c="${c.id}" data-d="${d}" title="Add a session">+</span>`:''}</td>`;const nd=xs.filter(y=>stOf(y)==='done').length,x=xs.find(y=>stOf(y)==='done')||xs[0],st=stOf(x);
+   dn+=nd;cx+=xs.filter(y=>stOf(y)==='skip').length;
    const demo=isDemo(c,d),sym=demo&&st==='done'?'D':st==='done'?'✓':st==='skip'?'✕':st==='moved'?'↻':d<t?'?':'·';
-   return`<td class="${d===t?'tc':''}"><span class="sc s-${st==='pending'?(d<t?'late':'plan'):st}${demo?' s-demo':''}" title="${st==='skip'&&x.s&&x.s.reason?esc(x.s.reason):''}" data-act="sMore" data-sid="${esc(x.id)}" data-c="${c.id}" data-d="${d}">${sym}</span></td>`}).join('');
+   return`<td class="${d===t?'tc':''}"><span class="sc s-${st==='pending'?(d<t?'late':'plan'):st}${demo?' s-demo':''}" title="${st==='skip'&&x.s&&x.s.reason?esc(x.s.reason):''}" data-act="sMore" data-sid="${esc(x.id)}" data-c="${c.id}" data-d="${d}">${sym}${nd>1?'<sup>'+nd+'</sup>':''}</span></td>`}).join('');
    const bs=allBills(c.id).filter(b=>b.from.slice(0,7)===ym),paid=bs.filter(b=>b.paid).reduce((a,b)=>a+b.amount,0),unpaid=bs.filter(b=>!b.paid).reduce((a,b)=>a+b.amount,0);
    return{c,dn:K.done,cx,K,cells,earned:(M.per[c.id]||{a:0}).a,paid,unpaid,grp:c.pay==='monthly'?'m':c.pay==='package'?'p':'w'}});
  ui._sheetRows=rows;ui._sheetDays=days;
@@ -918,6 +919,8 @@ function sessionsOn(d,cid){return memo('so:'+d+':'+(cid||''),()=>{const out=[],s
 const ordCmp=(x,y)=>((x.order??1e12)-(y.order??1e12))||((x.created||0)-(y.created||0));
 const sortClients=a=>a.slice().sort(ordCmp);
 const stOf=x=>x.s?x.s.status||'pending':'pending';
+const slotOf=x=>(x.s&&x.s.slot)||'';
+const SLOTS=['Morning','Afternoon','Evening','Night'];
 function unmarked(cid){const t=today(),res=[];for(let i=1;i<=30;i++){const d=addDays(t,-i);sessionsOn(d,cid).forEach(x=>{if(stOf(x)!=='pending')return;if(!x.s&&x.c.created&&d<ymd(new Date(x.c.created)))return;res.push(x)})}return res}
 function monthsBetween(a,b){const x=parseD(a),y=b?parseD(b):new Date();return Math.max(0,(y.getFullYear()-x.getFullYear())*12+y.getMonth()-x.getMonth()+1)}
 const pDate=p=>p.forDate||p.date||'';
@@ -979,12 +982,13 @@ function billFor(c,sun){const id='b_'+c.id+'_'+sun,from=addDays(sun,1),to=addDay
  const planned=plannedIn(c,from,to).filter(d=>!isDemo(c,d));
  const prevPaid=((get('b_'+c.id+'_'+addDays(sun,-7))||{}).status==='paid');
  const cancelled=[];if(prevPaid)for(let d=addDays(sun,-6);d<=sun;d=addDays(d,1))sessionsOn(d,c.id).forEach(x=>{if(stOf(x)==='skip'&&!isDemo(c,x.date))cancelled.push(x.date)});
- const gross=planned.length*rate,credit=cancelled.length*rate;
- return{kind:'week',id,c,sun,from,to,planned,cancelled,rate,gross,credit,doc,paid,count:paid?doc.count:planned.length,amount:paid?doc.amount:Math.max(0,gross-credit)}}
+ const extras=[];for(let d=addDays(sun,-6);d<=sun;d=addDays(d,1))sessionsOn(d,c.id).forEach(x=>{if(x.s&&x.s.extra&&!x.s.from&&stOf(x)==='done'&&!isDemo(c,x.date))extras.push(x.date)});
+ const gross=planned.length*rate,credit=cancelled.length*rate,extra=extras.length*rate;
+ return{kind:'week',id,c,sun,from,to,planned,cancelled,extras,rate,gross,credit,extra,doc,paid,count:paid?doc.count:planned.length+extras.length,amount:paid?doc.amount:Math.max(0,gross+extra-credit)}}
 function bills(cid){return memo('bills:'+(cid||''),()=>{const t=today(),lastSun=parseD(t).getDay()===0?t:addDays(weekStartOf(t),-1),res=[];
  all('client').forEach(c=>{if(cid&&c.id!==cid)return;if((c.pay||'session')!=='session')return;
   const from=paidFrom(c)||ymd(new Date(c.created||Date.now()));
-  for(let s=lastSun,i=0;i<26&&addDays(s,7)>=from;s=addDays(s,-7),i++){const b=billFor(c,s);if(b.planned.length||b.paid)res.push(b)}});
+  for(let s=lastSun,i=0;i<26&&addDays(s,7)>=from;s=addDays(s,-7),i++){const b=billFor(c,s);if(b.planned.length||b.extras.length||b.paid)res.push(b)}});
  return res})}
 // Monthly clients pay in ADVANCE: on the last day of a month, the next month's fee is due.
 function monthShare(c,ym){const pf=paidFrom(c),a=ym+'-01',z=lastDay(ym);if(!pf||pf<=a||pf.slice(0,7)!==ym)return null;
@@ -1004,8 +1008,8 @@ function getBill(id){const p=String(id).split('_'),k=p[0],key=p[p.length-1],c=ge
 const billTitle=b=>b.kind==='month'?monthLabel(b.ym)+' fee'+(b.share?` (part month: ${b.share.part} of ${b.share.of} ${b.share.by})`:''):'Week '+fmtRange(b.from,b.to);
 function billText(b){const p=prefs();
  if(b.kind==='month')return`Hi ${b.c.name},\nThis is a reminder for your monthly fee for ${monthLabel(b.ym)}: ${money(b.amount)}.\n\nThank you!\n— ${p.name||''}`;
- return`Hi ${b.c.name},\nHere is the advance for next week, ${fmtRange(b.from,b.to)}:\n\nSessions: ${b.planned.map(dlab).join(', ')}\n${b.planned.length} session${b.planned.length===1?'':'s'} × ${money(b.rate)} = ${money(b.gross)}${b.credit?`\nLess ${b.cancelled.length} cancelled last week (${b.cancelled.map(dlab).join(', ')}): −${money(b.credit)}`:''}\n\nTotal: ${money(b.amount)}\n\nThank you!\n— ${p.name||''}`}
-function billSub(b){return b.kind==='month'?'Monthly fee · paid in advance':`${b.count} session${b.count===1?'':'s'} × ${money(b.rate)}${!b.paid&&b.credit?` − ${b.cancelled.length} cancelled`:''}`}
+ return`Hi ${b.c.name},\nHere is the advance for next week, ${fmtRange(b.from,b.to)}:\n\nSessions: ${b.planned.map(dlab).join(', ')}\n${b.planned.length} session${b.planned.length===1?'':'s'} × ${money(b.rate)} = ${money(b.gross)}${b.extra?`\nPlus ${b.extras.length} extra session${b.extras.length===1?'':'s'} last week (${b.extras.map(dlab).join(', ')}): +${money(b.extra)}`:''}${b.credit?`\nLess ${b.cancelled.length} cancelled last week (${b.cancelled.map(dlab).join(', ')}): −${money(b.credit)}`:''}\n\nTotal: ${money(b.amount)}\n\nThank you!\n— ${p.name||''}`}
+function billSub(b){return b.kind==='month'?'Monthly fee · paid in advance':`${b.count} session${b.count===1?'':'s'} × ${money(b.rate)}${!b.paid&&b.extra?` (incl. ${b.extras.length} extra)`:''}${!b.paid&&b.credit?` − ${b.cancelled.length} cancelled`:''}`}
 function billBox(b){const a=`data-b="${esc(b.id)}"`;
  return`<div class="card bbox ${b.paid?'paid':''}"><div class="cbox-h">${av(b.c)}<div class="grow"><div class="cbox-n">${esc(b.c.name)}</div><div class="row-m"><span>${billTitle(b)}</span><span>${billSub(b)}</span></div></div><div class="bamt">${money(b.amount)}</div></div>
  <div class="sact2">${b.paid?`<button class="schip st-done" data-act="billUndo" ${a}>✓ Paid ${b.doc&&b.doc.paidOn?dueLabel(b.doc.paidOn).toLowerCase():''}<span class="u">Undo</span></button><span class="grow"></span><button class="btn sm ghost" data-act="billSend" ${a}>View</button>`
@@ -1014,8 +1018,8 @@ function billNote(b){const t=today(),due=b.kind==='week'?b.sun:addDays(b.from,-1
  const parts=[];if(late>0)parts.push(`Waiting ${late} day${late===1?'':'s'}`);if(f)parts.push(`⏰ I’ll remind you ${dueLabel(f).toLowerCase()}`);return parts.length?`<div class="bnote">${parts.join(' · ')}</div>`:''}
 function weekStrip(c){const t=today(),mon=weekStartOf(t);let h='';
  for(let i=0;i<7;i++){const d=addDays(mon,i),xs=sessionsOn(d,c.id);let cls='none',sym='',a='';
-  if(xs.length){const x=xs[0],st=stOf(x);a=`data-act="sMore" data-sid="${esc(x.id)}" data-c="${c.id}" data-d="${d}"`;
-   if(st==='done'){cls=isDemo(c,d)?'done sdemo':'done';sym=isDemo(c,d)?'D':'✓'}else if(st==='skip'){cls='skip';sym='✕'}else if(st==='moved'){cls='moved';sym='↻'}else{cls=d<t?'late':d===t?'now':'plan';sym=d<t?'?':''}}
+  if(xs.length){const nd=xs.filter(y=>stOf(y)==='done').length,x=xs.find(y=>stOf(y)==='done')||xs[0],st=stOf(x);a=`data-act="sMore" data-sid="${esc(x.id)}" data-c="${c.id}" data-d="${d}"`;
+   if(st==='done'){cls=isDemo(c,d)?'done sdemo':'done';sym=isDemo(c,d)?'D':nd>1?String(nd):'✓'}else if(st==='skip'){cls='skip';sym='✕'}else if(st==='moved'){cls='moved';sym='↻'}else{cls=d<t?'late':d===t?'now':'plan';sym=d<t?'?':''}}
   h+=`<div class="wd ${d===t?'tdy':''}"><span class="wl">${'MTWTFSS'[i]}</span><span class="wc ${cls}" ${a} title="${fmtShort(d)}">${sym}</span></div>`}
  return`<div class="week">${h}</div>`}
 function demoStrip(c){if(!c.trial||c.paidFrom)return'';const n=demoDone(c),N=demoTarget(c);
@@ -1028,7 +1032,7 @@ function clientBox(c){const t=today(),m=clientMoney(c),ts=sessionsOn(t,c.id),um=
  const line=(x,lab)=>`<div class="tl"><span class="tl-q">${lab}${x.s&&x.s.from?' <span class="muted sm">(moved from '+dueLabel(x.s.from)+')</span>':''}</span>${sessActions(x)}</div>`;
  return`<section class="card cbox" style="--cc:${esc(c.color||COLORS[0])}">${bdayMatch(c.dob,t)?`<div class="bdhint">🎂 Today is ${esc(c.name)}’s birthday · turns ${ageOf(c.dob)}</div>`:bdayMatch(c.dob,addDays(t,1))?`<div class="bdhint">🎂 Tomorrow is ${esc(c.name)}’s birthday · turning ${ageOf(c.dob,addDays(t,1))}</div>`:''}${demoStrip(c)}<div class="cbox-h">${av(c,1)}<div class="grow" data-act="openClient" data-id="${c.id}" style="cursor:pointer"><div class="cbox-n">${esc(c.name)}</div><div class="row-m"><span>${schedText(c)}</span><span>${esc(payLabel(c,m))}</span></div></div>
  <div class="cbox-due">${m.due>0?`<b>${money(m.due)}</b><span>due</span>`:m.due<0?`<b style="color:var(--ok)">+${money(-m.due)}</b><span>advance</span>`:'<span class="settled">Settled</span>'}</div></div>
- ${ts.length?ts.map(x=>line(x,'Did you visit today?')).join(''):`<div class="tl"><span class="muted sm">No session scheduled today${next?' · next on '+dueLabel(next):''}</span><button class="btn sm" style="align-self:flex-start" data-act="sMore" data-sid="r_${c.id}_${t}" data-c="${c.id}" data-d="${t}">＋ Had a session today</button></div>`}
+ ${ts.length?ts.map((x,i)=>line(x,'Did you visit today?'+(slotOf(x)?' · <b>'+esc(slotOf(x))+'</b>':ts.length>1?' · <b>Visit '+(i+1)+'</b>':''))).join('')+`<button class="btn sm ghost xtra" data-act="sExtra" data-c="${c.id}" data-d="${t}">＋ Extra session today</button>`:`<div class="tl"><span class="muted sm">No session scheduled today${next?' · next on '+dueLabel(next):''}</span><button class="btn sm" style="align-self:flex-start" data-act="sExtra" data-c="${c.id}" data-d="${t}">＋ Had a session today</button></div>`}
  ${um.map(x=>line(x,'<span style="color:var(--warn)">'+dueLabel(x.date)+' — did it happen?</span>')).join('')}
  ${weekStrip(c)}
  <div class="cbox-f"><span>This week <b>${wkDone} session${wkDone===1?'':'s'}${perS?' · '+money(wkDone*(Number(c.rate)||0)):''}</b></span>${ub.length?`<span class="due">${ub.length} unpaid bill${ub.length===1?'':'s'}</span>`:''}</div></section>`}
@@ -1049,7 +1053,7 @@ function checkinHtml(){const q=ckQueue(),total=Math.max(ui.ckTotal||0,q.length),
  const it=q[0],bar=`<div class="prog"><i style="width:${(i-1)/total*100}%"></i></div>`;
  if(it.t==='s'){const x=it.x,c=x.c,a=`data-sid="${esc(x.id)}" data-c="${c.id}" data-d="${x.date}"`,num=monthDoneCount(c,x.date)+1,mon=c.pay==='monthly';
   return`<div class="scrim" data-act="closeModal"></div><div class="sheet ck1"><div class="ck-top"><span class="muted sm">${i} of ${total}</span>${close}</div>${bar}
-  ${av(c,1)}<div class="eyebrow">${fmtLongDate(x.date)}</div><h2>Did you visit ${esc(c.name)}?</h2>
+  ${av(c,1)}<div class="eyebrow">${fmtLongDate(x.date)}</div><h2>Did you visit ${esc(c.name)}${slotOf(x)?' <span style="white-space:nowrap">('+esc(slotOf(x).toLowerCase())+')</span>':''}?</h2>
   <div class="muted sm">Would be session #${num} this month${x.s&&x.s.from?' · rescheduled from '+dueLabel(x.s.from):''}</div>
   <div class="ck-btns ${mon?'':'two'}"><button class="btn big okb" data-act="sDone" ${a}>${ic('check')}Yes, visited</button><button class="btn big nob" data-act="sSkip" ${a}>✕ Cancelled</button>${mon?`<button class="btn big" data-act="sPost" ${a}>↻ Reschedule</button>`:''}</div>
   <button class="btn ghost sm" data-act="ckLater" data-id="${esc(x.id)}" style="justify-self:center">Ask me later</button></div>`}
@@ -1249,8 +1253,23 @@ const CLIENT_ACT={
  calcMove(el){ui.calcMonth=shiftMonth(ui.calcMonth||today().slice(0,7),+el.dataset.n);render()},
  sMove(el){if(el.closest('.morelist'))closeModal();const d=el.dataset.d,base=d<today()?today():d;moveS(el,addDays(base,+el.dataset.n))},
  sPick(el){const data={dataset:{...el.dataset}};closeModal();openForm({title:'Reschedule to…',fields:[{k:'date',label:'New date',type:'date',def:addDays(today(),1),req:1}],onSave:v=>moveS(data,v.date)})},
- sMore(el){ui.checkinOpen=false;const{sid,c,d}=el.dataset,cl=get(c);const a=`data-sid="${esc(sid)}" data-c="${c}" data-d="${d}"`;const m=$('#modal');
-  m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet morelist"><div class="sheet-h"><h3>${esc(cl?cl.name:'')} · ${dueLabel(d)}</h3><button class="icon-btn" data-act="closeModal">✕</button></div><button class="nav" data-act="sDone" ${a}>✅&nbsp; Visited</button><button class="nav" data-act="sSkip" ${a}>✕&nbsp; Cancelled (not charged)</button>${cl&&cl.pay==='monthly'?`<button class="nav" data-act="sPost" ${a}>↻&nbsp; Reschedule to another day…</button>`:''}<button class="nav" data-act="openClient" data-id="${c}">👤&nbsp; Open ${esc(cl?cl.name:'client')}</button></div>`;m.classList.add('open')},
+ sMore(el){ui.checkinOpen=false;const{sid,c,d}=el.dataset,cl=get(c);const xs=sessionsOn(d,c);
+  if(xs.length>1||(xs.length===1&&stOf(xs[0])!=='pending')){const m=$('#modal');
+   m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet morelist" style="grid-template-columns:1fr"><div class="sheet-h"><h3>${esc(cl?cl.name:'')} · ${dueLabel(d)}</h3><button class="icon-btn" data-act="closeModal">✕</button></div>
+   ${xs.map((x,i)=>`<div class="tl"><span class="tl-q" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(slotOf(x)||(xs.length>1?'Visit '+(i+1):'Session'))}</span>${x.s&&x.s.extra&&!x.s.from?`<button class="btn sm ghost" data-act="sDel" data-sid="${esc(x.id)}">Delete</button>`:''}</span>${sessActions(x)}</div>`).join('')}
+   <button class="nav" data-act="sExtra" data-c="${c}" data-d="${d}">＋&nbsp; Add another session this day</button><button class="nav" data-act="openClient" data-id="${c}">👤&nbsp; Open ${esc(cl?cl.name:'client')}</button></div>`;m.classList.add('open');return}
+  const a=`data-sid="${esc(sid)}" data-c="${c}" data-d="${d}"`;const m=$('#modal');
+  m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet morelist"><div class="sheet-h"><h3>${esc(cl?cl.name:'')} · ${dueLabel(d)}</h3><button class="icon-btn" data-act="closeModal">✕</button></div><button class="nav" data-act="sDone" ${a}>✅&nbsp; Visited</button><button class="nav" data-act="sSkip" ${a}>✕&nbsp; Cancelled (not charged)</button>${cl&&cl.pay==='monthly'?`<button class="nav" data-act="sPost" ${a}>↻&nbsp; Reschedule to another day…</button>`:''}${xs.length?`<button class="nav" data-act="sExtra" data-c="${c}" data-d="${d}">＋&nbsp; Add another session this day</button>`:''}<button class="nav" data-act="openClient" data-id="${c}">👤&nbsp; Open ${esc(cl?cl.name:'client')}</button></div>`;m.classList.add('open')},
+ sExtra(el){ui.checkinOpen=false;const{c,d}=el.dataset,cl=get(c);if(!cl)return;const m=$('#modal'),a=`data-c="${c}" data-d="${d}"`;
+  m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet morelist" style="grid-template-columns:1fr"><div class="sheet-h"><h3>Extra session · ${esc(cl.name)}</h3><button class="icon-btn" data-act="closeModal" aria-label="Close">✕</button></div>
+  <div class="muted sm">${fmtLongDate(d)} · when was it?</div>
+  <div class="reasons">${SLOTS.map(s=>`<button class="chip" data-act="sExtraGo" data-slot="${s}" ${a}>${s}</button>`).join('')}</div>
+  <label class="fld"><span>Or type a time</span><input id="xSlot" placeholder="e.g. 6:30 pm"></label>
+  <div class="sheet-f"><span class="grow"></span><button class="btn primary" data-act="sExtraGo" data-other="1" ${a}>Add</button></div>
+  <div class="muted sm">${(cl.pay||'session')==='session'?'Charged '+money(cl.rate)+' — added to next Sunday’s bill.':cl.pay==='monthly'?'Counted in the register; the monthly fee stays the same.':'Uses one session from the package.'}</div></div>`;m.classList.add('open')},
+ sDel(el){const x=get(el.dataset.sid);if(!x||!x.extra)return;remove(x.id);closeModal();toast('Extra session deleted')},
+ sExtraGo(el){const{c,d}=el.dataset,slot=el.dataset.other?(($('#xSlot')||{}).value||'').trim():el.dataset.slot;const cl=get(c);if(!cl)return;
+  put({kind:'session',id:uid(),clientId:c,date:d,status:d<today()?'done':'pending',extra:true,slot:slot||'Extra',created:Date.now()});closeModal();toast('Extra session added'+(slot?' · '+slot:'')+(d<today()?' — marked visited':''))},
  sUndo(el){const s=get(el.dataset.sid);if(!s)return;if(s.status==='moved'&&s.movedId)remove(s.movedId,true);
   if(s.extra){const n={...s,status:'pending'};delete n.movedTo;delete n.movedId;put(n)}else remove(s.id);toast('Undone')}
 };
